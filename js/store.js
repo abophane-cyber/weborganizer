@@ -12,7 +12,7 @@ export const DEFAULT_PROFILE_COLOR = '#34495E';
 export const GMAIL_ICON = 'https://www.google.com/s2/favicons?domain=mail.google.com&sz=64';
 const EPOCH = '1970-01-01T00:00:00.000Z';
 // Météos proposées par le fond vivant (fonds/fond-vivant/).
-export const VIVANT_METEO = ['auto', 'neige', 'pluie', 'couvert', 'clair', 'brouillard'];
+export const VIVANT_METEO = ['auto', 'soleil', 'neige', 'pluie', 'couvert', 'clair', 'brouillard'];
 
 export function defaultConfig() {
   const profile = (title, profileDir) => ({

@@ -32,6 +32,12 @@ html,body{margin:0;height:100%;background:#15120f;color:var(--ink);font:15px/1.4
 #gLamp{left:58px;top:705px;width:160px;height:90px;background:radial-gradient(closest-side,rgba(255,214,150,.95),rgba(255,170,90,.35) 50%,transparent)}
 #gCand{left:938px;top:492px;width:200px;height:200px;background:radial-gradient(closest-side,rgba(255,200,120,.6),rgba(255,150,70,.15) 50%,transparent)}
 #gCand2{left:646px;top:438px;width:140px;height:140px;background:radial-gradient(closest-side,rgba(255,200,120,.55),rgba(255,150,70,.12) 50%,transparent)}
+/* soleil : rayons qui entrent par la fenêtre et tache de lumière sur le sol */
+#rays{left:420px;top:0;width:1100px;height:1080px;opacity:0;pointer-events:none;mix-blend-mode:screen;
+  background:repeating-linear-gradient(112deg,transparent 0 70px,rgba(255,236,200,.18) 70px 120px,transparent 120px 160px,rgba(255,236,200,.10) 160px 230px,transparent 230px 300px);
+  -webkit-mask-image:linear-gradient(to bottom,#000 10%,rgba(0,0,0,.5) 55%,transparent 92%);mask-image:linear-gradient(to bottom,#000 10%,rgba(0,0,0,.5) 55%,transparent 92%)}
+#gSun{left:540px;top:840px;width:860px;height:250px;opacity:0;pointer-events:none;mix-blend-mode:screen;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(255,228,175,.6),rgba(255,205,140,.22) 55%,transparent)}
 #flame{left:711px;top:497px;width:10px;height:21px;border-radius:50% 50% 45% 45%/65% 65% 35% 35%;background:radial-gradient(ellipse at 50% 72%,#fffbe8 0,#ffd27a 32%,rgba(255,130,40,.6) 58%,transparent 72%);opacity:0;transform-origin:50% 100%}
 </style>
 <div id="stage" aria-hidden="true">
@@ -44,6 +50,8 @@ html,body{margin:0;height:100%;background:#15120f;color:var(--ink);font:15px/1.4
   <div class="glow" id="gCand"></div>
   <div class="glow" id="gCand2"></div>
   <div id="flame"></div>
+  <div id="rays"></div>
+  <div id="gSun"></div>
 </div>
 
 <style>
@@ -86,6 +94,7 @@ input[type=range]{flex:1;accent-color:var(--ember);height:40px}
     <button data-v="neige" aria-pressed="false">Neige</button>
     <button data-v="pluie" aria-pressed="false">Pluie</button>
     <button data-v="couvert" aria-pressed="false">Couvert</button>
+    <button data-v="soleil" aria-pressed="false">Ensoleillé</button>
     <button data-v="clair" aria-pressed="false">Clair</button>
     <button data-v="brouillard" aria-pressed="false">Brouillard</button>
   </div>
@@ -99,7 +108,7 @@ const Q=new URLSearchParams(location.search);
 const LAT=+(Q.get('lat')||50.633), LON=+(Q.get('lon')||3.067), VILLE=Q.get('ville')||'Lille';
 const $=id=>document.getElementById(id);
 const stage=$('stage'),ext=$('ext'),ectx=ext.getContext('2d'),cint=$('int'),ictx=cint.getContext('2d');
-const feu=$('feu'),gStove=$('gStove'),gLamp=$('gLamp'),gCand=$('gCand'),gCand2=$('gCand2'),flame=$('flame');
+const feu=$('feu'),gStove=$('gStove'),gLamp=$('gLamp'),gCand=$('gCand'),gCand2=$('gCand2'),flame=$('flame'),rays=$('rays'),gSun=$('gSun');
 
 /* ---------- réglages mémorisés ---------- */
 let S={mode:'reel',min:720,meteo:'neige',open:false};
@@ -150,15 +159,16 @@ function pal(el,matin){
 
 /* ---------- météo : cibles ---------- */
 const WX={
- neige:{m:[1,1,1],snow:1,rain:0,fog:0,clear:0,thr:6},
- pluie:{m:[.76,.79,.85],snow:0,rain:1,fog:.12,clear:0,thr:13},
- couvert:{m:[.9,.91,.95],snow:0,rain:0,fog:0,clear:0,thr:11},
- clair:{m:[1,1,1],snow:0,rain:0,fog:0,clear:1,thr:3},
- brouillard:{m:[.95,.95,.97],snow:0,rain:0,fog:.75,clear:0,thr:12}};
+ neige:{m:[1,1,1],snow:1,rain:0,fog:0,clear:0,sun:0,thr:6},
+ pluie:{m:[.76,.79,.85],snow:0,rain:1,fog:.12,clear:0,sun:0,thr:13},
+ couvert:{m:[.9,.91,.95],snow:0,rain:0,fog:0,clear:0,sun:0,thr:11},
+ clair:{m:[1,1,1],snow:0,rain:0,fog:0,clear:1,sun:0,thr:3},
+ soleil:{m:[1,1,1],snow:0,rain:0,fog:0,clear:1,sun:1,thr:1},
+ brouillard:{m:[.95,.95,.97],snow:0,rain:0,fog:.75,clear:0,sun:0,thr:12}};
 let autoWx='neige',autoOk=null;
 const tgtName=()=>S.meteo==='auto'?autoWx:S.meteo;
 let W=JSON.parse(JSON.stringify(WX[tgtName()]));
-function wmo(c){if(c<=1)return'clair';if(c<=3)return'couvert';if(c===45||c===48)return'brouillard';if((c>=71&&c<=77)||c===85||c===86)return'neige';return'pluie'}
+function wmo(c){if(c===0)return'soleil';if(c<=1)return'clair';if(c<=3)return'couvert';if(c===45||c===48)return'brouillard';if((c>=71&&c<=77)||c===85||c===86)return'neige';return'pluie'}
 async function fetchWx(){
   try{
     const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=weather_code`);
@@ -249,7 +259,7 @@ function frame(now){
   const d=nowDate(),s=sun(d),T=WX[tgtName()];
   /* météo qui glisse doucement vers sa cible */
   const r=1-Math.exp(-dt*1.4);let moving=false;
-  for(const key of['snow','rain','fog','clear','thr']){const dv=T[key]-W[key];if(Math.abs(dv)>.002){W[key]+=dv*r;moving=true}else W[key]=T[key]}
+  for(const key of['snow','rain','fog','clear','sun','thr']){const dv=T[key]-W[key];if(Math.abs(dv)>.002){W[key]+=dv*r;moving=true}else W[key]=T[key]}
   W.m=W.m.map((v,i)=>{const dv=T.m[i]-v;if(Math.abs(dv)>.002){moving=true;return v+dv*r}return T.m[i]});
   cur.el=s.el;cur.matin=s.matin;cur.k=cl((W.thr-s.el)/14);cur.p=pal(s.el,s.matin);
   const key=s.el.toFixed(1)+tgtName()+moving;
@@ -260,6 +270,14 @@ function frame(now){
   ectx.globalCompositeOperation='multiply';ectx.fillStyle=G.xm;ectx.fillRect(0,0,806,604);
   ectx.globalCompositeOperation='screen';ectx.fillStyle=G.sg;ectx.fillRect(0,0,806,604);
   if(G.clear){ectx.fillStyle=G.clear;ectx.fillRect(0,0,806,604)}
+  /* soleil : extérieur plus lumineux et éblouissement du côté où se trouve le soleil */
+  const sunA=W.sun*cl(s.el/8);
+  if(sunA>.01){
+    ectx.globalCompositeOperation='screen';
+    ectx.fillStyle=rgb([255,240,215],.28*sunA);ectx.fillRect(0,0,806,604);
+    pool(ectx,s.matin?620:180,70,380,[255,238,205],.6*sunA);
+    ectx.globalCompositeOperation='source-over';
+  }
   /* la nuit, les flocons captent la lumière chaude de la pièce */
   if(vOk&&W.snow>.01&&cur.k>.03){
     scx.globalCompositeOperation='source-over';scx.drawImage(EXT,0,0);
@@ -275,6 +293,11 @@ function frame(now){
   const k=cur.k;
   gStove.style.opacity=(.15+.75*k)*fl;gLamp.style.opacity=k*.9;
   gCand.style.opacity=(.2+.6*k)*(.9+.1*Math.sin(t*9.1));gCand2.style.opacity=.75*k*(.9+.1*Math.sin(t*8.3+2));
+  /* rayons et tache de soleil : penchés selon le côté du soleil, qui respirent lentement */
+  rays.style.opacity=sunA*(.8+.2*Math.sin(t*.35));
+  rays.style.transform=`scaleX(${s.matin?-1:1})`;
+  gSun.style.opacity=sunA*(.9+.1*Math.sin(t*.27+1));
+  gSun.style.transform=`translateX(${s.matin?-140:140}px) skewX(${s.matin?24:-24}deg)`;
   flame.style.opacity=cl(k*1.4);flame.style.transform=`scaleY(${.92+.08*Math.sin(t*11)+.05*Math.sin(t*17.3)}) skewX(${Math.sin(t*3.1)*4}deg)`;
   /* statut */
   const hh=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
