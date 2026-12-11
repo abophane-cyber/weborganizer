@@ -101,6 +101,7 @@ input[type=range]{flex:1;accent-color:var(--ember);height:40px}
   <div class="lab">Météo</div>
   <div class="chips" id="meteo">
     <button data-v="auto" aria-pressed="true">Auto</button>
+    <button data-v="alea" aria-pressed="false">Variable</button>
     <button data-v="neige" aria-pressed="false">Neige</button>
     <button data-v="pluie" aria-pressed="false">Pluie</button>
     <button data-v="couvert" aria-pressed="false">Couvert</button>
@@ -191,7 +192,28 @@ const WX={
  soleil:{m:[1,1,1],snow:0,rain:0,fog:0,clear:1,sun:1,thr:1},
  brouillard:{m:[.95,.95,.97],snow:0,rain:0,fog:.75,clear:0,sun:0,thr:12}};
 let autoWx='neige',autoOk=null;
-const tgtName=()=>S.meteo==='auto'?autoWx:S.meteo;
+/* « Variable » : le temps change de lui-même toutes les 1 h à 2 h 30 environ.
+   Programme tiré au sort pour chaque jour (même graine = même programme) :
+   identique après un rechargement et sur tous les ordinateurs. */
+const ALEA_POIDS=[['soleil',3],['clair',2],['couvert',3],['neige',2],['pluie',2],['brouillard',1]];
+const aleaCache={};
+function rnd(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function aleaJour(jour){
+  if(aleaCache[jour])return aleaCache[jour];
+  const R=rnd(jour*7919+13),total=ALEA_POIDS.reduce((a,[,p])=>a+p,0),plan=[];
+  let m=0,prec='';
+  while(m<1440){
+    let w;do{let x=R()*total;w=ALEA_POIDS.find(([,p])=>(x-=p)<0)[0]}while(w===prec);
+    plan.push([m,w]);prec=w;m+=60+Math.floor(R()*90);
+  }
+  return aleaCache[jour]=plan;
+}
+function aleaWx(d){
+  const jour=Math.floor((d.getTime()-d.getTimezoneOffset()*6e4)/864e5),min=d.getHours()*60+d.getMinutes();
+  let w=aleaJour(jour)[0][1];for(const[m,x]of aleaJour(jour))if(m<=min)w=x;
+  return w;
+}
+const tgtName=d=>S.meteo==='auto'?autoWx:S.meteo==='alea'?aleaWx(d||new Date()):S.meteo;
 let W=JSON.parse(JSON.stringify(WX[tgtName()]));
 function wmo(c){if(c===0)return'soleil';if(c<=1)return'clair';if(c<=3)return'couvert';if(c===45||c===48)return'brouillard';if((c>=71&&c<=77)||c===85||c===86)return'neige';return'pluie'}
 async function fetchWx(){
@@ -281,13 +303,14 @@ function drawFog(t){
 let prev=performance.now(),txt='';
 function frame(now){
   const dt=Math.min(.05,(now-prev)/1000),t=now/1000;prev=now;
-  const d=nowDate(),s=sun(d),T=WX[tgtName()];
+  const d=nowDate(),s=sun(d),wName=tgtName(d),T=WX[wName];
   /* météo qui glisse doucement vers sa cible */
-  const r=1-Math.exp(-dt*1.4);let moving=false;
+  /* temps variable : transition lente (~30 s), sauf en heure accélérée */
+  const r=1-Math.exp(-dt*(S.meteo==='alea'&&S.mode!=='acc'?.12:1.4));let moving=false;
   for(const key of['snow','rain','fog','clear','sun','thr']){const dv=T[key]-W[key];if(Math.abs(dv)>.002){W[key]+=dv*r;moving=true}else W[key]=T[key]}
   W.m=W.m.map((v,i)=>{const dv=T.m[i]-v;if(Math.abs(dv)>.002){moving=true;return v+dv*r}return T.m[i]});
   cur.el=s.el;cur.matin=s.matin;cur.k=cl((W.thr-s.el)/14);cur.p=pal(s.el,s.matin);
-  const key=s.el.toFixed(1)+tgtName()+moving;
+  const key=s.el.toFixed(1)+wName+moving;
   if((key!==lastKey||moving)&&now-lastRender>(S.mode==='acc'||moving?90:0)){renderScene();lastKey=key;lastRender=now}
   /* extérieur : image fixe + vraie neige de la vidéo d'origine */
   ectx.globalCompositeOperation='source-over';ectx.drawImage(EXT,0,0);
@@ -342,7 +365,7 @@ function ui(){
   $('heure').disabled=S.mode!=='manuel';
   if(S.mode==='manuel'){$('heure').value=S.min;$('hLab').textContent=String(Math.floor(S.min/60)).padStart(2,'0')+':'+String(S.min%60).padStart(2,'0')}
   $('panel').hidden=!S.open;$('tog').setAttribute('aria-expanded',S.open);
-  $('note').textContent=S.meteo!=='auto'?'':autoOk===false?'Météo auto indisponible dans cet aperçu (elle marchera sur ton dashboard). En attendant : neige.':autoOk?`Météo actuelle à ${VILLE} : ${autoWx}.`:'Recherche de la météo…';
+  $('note').textContent=S.meteo==='alea'?`Temps variable : ${aleaWx(nowDate())} en ce moment, il changera dans un moment.`:S.meteo!=='auto'?'':autoOk===false?'Météo auto indisponible dans cet aperçu (elle marchera sur ton dashboard). En attendant : neige.':autoOk?`Météo actuelle à ${VILLE} : ${autoWx}.`:'Recherche de la météo…';
 }
 $('mode').addEventListener('click',e=>{const v=e.target.closest('button')?.dataset.v;if(!v)return;
   if(v==='acc'){const d=nowDate();accM0=d.getHours()*60+d.getMinutes();accT0=performance.now()}
@@ -358,7 +381,7 @@ addEventListener('message',e=>{
   if(e.origin!==location.origin||!e.data||typeof e.data.fondVivant!=='object')return;
   const m=e.data.fondVivant;
   if(['reel','acc'].includes(m.mode)&&m.mode!==S.mode){if(m.mode==='acc'){const d=nowDate();accM0=d.getHours()*60+d.getMinutes();accT0=performance.now()}S.mode=m.mode}
-  if(m.meteo in WX||m.meteo==='auto')S.meteo=m.meteo;
+  if(m.meteo in WX||m.meteo==='auto'||m.meteo==='alea')S.meteo=m.meteo;
   ui();
 });
 

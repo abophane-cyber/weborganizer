@@ -526,7 +526,7 @@ function designSection() {
         c => c.background.vivant.heure, (c, v) => { c.background.vivant.heure = v; })),
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Météo'),
       choiceGroup('Météo du fond vivant',
-        [['auto', 'Auto'], ['soleil', 'Ensoleillé'], ['neige', 'Neige'], ['pluie', 'Pluie'], ['couvert', 'Couvert'], ['clair', 'Clair'], ['brouillard', 'Brouillard']],
+        [['auto', 'Auto'], ['alea', 'Variable'], ['soleil', 'Ensoleillé'], ['neige', 'Neige'], ['pluie', 'Pluie'], ['couvert', 'Couvert'], ['clair', 'Clair'], ['brouillard', 'Brouillard']],
         c => c.background.vivant.meteo, (c, v) => { c.background.vivant.meteo = v; })),
   );
   const nonePanel = h('p', { class: 'muted small' });
