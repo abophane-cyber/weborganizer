@@ -33,9 +33,12 @@ html,body{margin:0;height:100%;background:#15120f;color:var(--ink);font:15px/1.4
 #gCand{left:938px;top:492px;width:200px;height:200px;background:radial-gradient(closest-side,rgba(255,200,120,.6),rgba(255,150,70,.15) 50%,transparent)}
 #gCand2{left:646px;top:438px;width:140px;height:140px;background:radial-gradient(closest-side,rgba(255,200,120,.55),rgba(255,150,70,.12) 50%,transparent)}
 /* soleil : rayons qui entrent par la fenêtre et tache de lumière sur le sol */
-#rays{left:420px;top:0;width:1100px;height:1080px;opacity:0;pointer-events:none;mix-blend-mode:screen;
-  background:repeating-linear-gradient(112deg,transparent 0 70px,rgba(255,236,200,.18) 70px 120px,transparent 120px 160px,rgba(255,236,200,.10) 160px 230px,transparent 230px 300px);
-  -webkit-mask-image:linear-gradient(to bottom,#000 10%,rgba(0,0,0,.5) 55%,transparent 92%);mask-image:linear-gradient(to bottom,#000 10%,rgba(0,0,0,.5) 55%,transparent 92%)}
+/* un seul faisceau, de la largeur de la fenêtre, flou et sans bords nets ; penché vers la tache au sol */
+#rays{left:580px;top:80px;width:730px;height:960px;opacity:0;pointer-events:none;mix-blend-mode:screen;transform-origin:50% 0;filter:blur(18px);
+  background:
+    linear-gradient(90deg,transparent,rgba(255,238,205,.10) 20%,transparent 34%,rgba(255,238,205,.08) 52%,transparent 66%,rgba(255,238,205,.10) 82%,transparent),
+    linear-gradient(90deg,transparent,rgba(255,236,200,.10) 15%,rgba(255,236,200,.10) 85%,transparent);
+  -webkit-mask-image:linear-gradient(to bottom,transparent,#000 35%,rgba(0,0,0,.6) 70%,transparent);mask-image:linear-gradient(to bottom,transparent,#000 35%,rgba(0,0,0,.6) 70%,transparent)}
 #gSun{left:540px;top:840px;width:860px;height:250px;opacity:0;pointer-events:none;mix-blend-mode:screen;border-radius:50%;
   background:radial-gradient(closest-side,rgba(255,228,175,.6),rgba(255,205,140,.22) 55%,transparent)}
 #flame{left:711px;top:497px;width:10px;height:21px;border-radius:50% 50% 45% 45%/65% 65% 35% 35%;background:radial-gradient(ellipse at 50% 72%,#fffbe8 0,#ffd27a 32%,rgba(255,130,40,.6) 58%,transparent 72%);opacity:0;transform-origin:50% 100%}
@@ -295,7 +298,7 @@ function frame(now){
   gCand.style.opacity=(.2+.6*k)*(.9+.1*Math.sin(t*9.1));gCand2.style.opacity=.75*k*(.9+.1*Math.sin(t*8.3+2));
   /* rayons et tache de soleil : penchés selon le côté du soleil, qui respirent lentement */
   rays.style.opacity=sunA*(.8+.2*Math.sin(t*.35));
-  rays.style.transform=`scaleX(${s.matin?-1:1})`;
+  rays.style.transform=`skewX(${s.matin?-10:10}deg)`;
   gSun.style.opacity=sunA*(.9+.1*Math.sin(t*.27+1));
   gSun.style.transform=`translateX(${s.matin?-140:140}px) skewX(${s.matin?24:-24}deg)`;
   flame.style.opacity=cl(k*1.4);flame.style.transform=`scaleY(${.92+.08*Math.sin(t*11)+.05*Math.sin(t*17.3)}) skewX(${Math.sin(t*3.1)*4}deg)`;
