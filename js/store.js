@@ -11,6 +11,8 @@ export const PROFILE_COLORS = {
 export const DEFAULT_PROFILE_COLOR = '#34495E';
 export const GMAIL_ICON = 'https://www.google.com/s2/favicons?domain=mail.google.com&sz=64';
 const EPOCH = '1970-01-01T00:00:00.000Z';
+// Météos proposées par le fond vivant (fonds/fond-vivant/).
+export const VIVANT_METEO = ['auto', 'neige', 'pluie', 'couvert', 'clair', 'brouillard'];
 
 export function defaultConfig() {
   const profile = (title, profileDir) => ({
@@ -26,7 +28,9 @@ export function defaultConfig() {
     // Décalage (px) du logo et du titre par rapport à leur position centrée.
     layout: { logo: { x: 0, y: 0 }, title: { x: 0, y: 0 } },
     theme: { accent: '#6ea8fe', panelOpacity: 0.55, groupOpacity: 0.4, cardOpacity: 1, cardStyle: 'tile', columns: 3, layout: 'columns', palette: 'classic' },
-    background: { src: '', kind: 'image', overlay: 0.35 },
+    // mode : 'fichier' (image ou vidéo de src), 'vivant' (fond animé du site) ou 'aucun'.
+    // Le fichier src est gardé quel que soit le mode, pour pouvoir y revenir.
+    background: { src: '', kind: 'image', overlay: 0.35, mode: 'fichier', vivant: { heure: 'reel', meteo: 'auto' } },
     // Météo affichée dans l'en-tête (ville et coordonnées).
     weather: { enabled: true, city: 'Lille', lat: 50.63, lon: 3.06 },
     media: {},
@@ -57,6 +61,12 @@ export function normalize(cfg) {
   c.background = { ...d.background, ...(c.background || {}) };
   // Fond : uniquement un fichier envoyé (media:<id>), plus d'adresse web.
   if (typeof c.background.src !== 'string' || !c.background.src.startsWith('media:')) c.background.src = '';
+  if (!['fichier', 'vivant', 'aucun'].includes(c.background.mode)) c.background.mode = 'fichier';
+  const v = { ...d.background.vivant, ...(c.background.vivant || {}) };
+  c.background.vivant = {
+    heure: ['reel', 'acc'].includes(v.heure) ? v.heure : 'reel',
+    meteo: VIVANT_METEO.includes(v.meteo) ? v.meteo : 'auto',
+  };
   c.weather = { ...d.weather, ...(c.weather || {}) };
   c.weather.enabled = c.weather.enabled !== false;
   if (!Number.isFinite(c.weather.lat) || !Number.isFinite(c.weather.lon)) {

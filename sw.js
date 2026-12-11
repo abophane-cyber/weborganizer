@@ -30,7 +30,8 @@ self.addEventListener('fetch', e => {
     // les mises à jour publiées soient prises en compte immédiatement.
     fetch(req.mode === 'navigate' ? req.url : req, { cache: 'no-cache' })
       .then(res => {
-        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
+        // 200 seulement : une réponse partielle (206, vidéos du fond vivant) ne se met pas en cache.
+        if (res.status === 200) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
         return res;
       })
       .catch(() => caches.match(req, { ignoreSearch: true })

@@ -436,8 +436,23 @@ async function setBackgroundFile(file) {
   if (!file) return;
   if (!/^(image|video)\//.test(file.type)) { toast('Choisissez une image ou une vidéo.', { kind: 'warn' }); return; }
   const ref = await addMediaFile(file);
-  store.update(c => { c.background.src = ref; c.background.kind = kindFor('', file.type); });
+  store.update(c => { c.background.src = ref; c.background.kind = kindFor('', file.type); c.background.mode = 'fichier'; });
   updateBgInfo();
+}
+
+// Groupe de boutons à choix unique (aria-pressed), tenu à jour depuis la config.
+function choiceGroup(label, options, read, write) {
+  const buttons = options.map(([value, text]) => h('button', {
+    type: 'button', class: 'choice-btn', 'aria-pressed': 'false',
+    onclick: () => store.update(c => write(c, value)),
+  }, text));
+  const sync = () => {
+    const cur = read(store.get());
+    options.forEach(([value], i) => buttons[i].setAttribute('aria-pressed', String(value === cur)));
+  };
+  store.subscribe(sync);
+  sync();
+  return h('div', { class: 'choice-group', role: 'group', 'aria-label': label }, buttons);
 }
 
 function designSection() {
@@ -498,9 +513,39 @@ function designSection() {
   inputs.columns = bind(columns, c => String(c.theme.columns), (c, i) => { c.theme.columns = Number(i.value); }, 'change');
   store.subscribe(() => { overlayOut.textContent = `${Math.round((store.get().background.overlay ?? 0) * 100)} %`; });
 
+  // Type de fond : changer de mode garde le fichier choisi, pour pouvoir y revenir.
+  const modes = choiceGroup('Type de fond',
+    [['fichier', 'Image ou vidéo'], ['vivant', 'Fond vivant'], ['aucun', 'Aucun']],
+    c => c.background.mode, (c, v) => { c.background.mode = v; });
+  const filePanel = h('div', { class: 'field-group' }, drop, fileInput, bgInfo, h('div', { class: 'row' }, removeBg));
+  const vivantInfo = h('p', { class: 'muted small' });
+  const vivantPanel = h('div', { class: 'field-group' },
+    vivantInfo,
+    h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Heure'),
+      choiceGroup('Heure du fond vivant', [['reel', 'Réelle'], ['acc', 'Accélérée']],
+        c => c.background.vivant.heure, (c, v) => { c.background.vivant.heure = v; })),
+    h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Météo'),
+      choiceGroup('Météo du fond vivant',
+        [['auto', 'Auto'], ['neige', 'Neige'], ['pluie', 'Pluie'], ['couvert', 'Couvert'], ['clair', 'Clair'], ['brouillard', 'Brouillard']],
+        c => c.background.vivant.meteo, (c, v) => { c.background.vivant.meteo = v; })),
+  );
+  const nonePanel = h('p', { class: 'muted small' });
+  const showMode = () => {
+    const c = store.get();
+    const mode = c.background.mode;
+    filePanel.hidden = mode !== 'fichier';
+    vivantPanel.hidden = mode !== 'vivant';
+    nonePanel.hidden = mode !== 'aucun';
+    const kept = c.background.src ? ` Votre image ou vidéo est gardée : « Image ou vidéo » pour la retrouver.` : '';
+    vivantInfo.textContent = `Chalet : la lumière suit l’heure du soleil et la météo de ${c.weather.city} (ville réglée dans Général).${kept}`;
+    nonePanel.textContent = `Fond uni.${kept}`;
+  };
+  store.subscribe(showMode);
+  showMode();
+
   return section('Design & fond',
-    drop, fileInput, bgInfo,
-    h('div', { class: 'row' }, removeBg),
+    h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Type de fond'), modes),
+    filePanel, vivantPanel, nonePanel,
     h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Assombrissement du fond (voile) ', overlayOut), overlay),
     h('label', { class: 'field inline' }, h('span', { class: 'field-label' }, 'Charte de couleurs'), palette),
     h('label', { class: 'field inline' }, h('span', { class: 'field-label' }, 'Couleur d’accent'), accent),

@@ -52,7 +52,8 @@ js/media.js             médias (cache local + dossier)
 js/board.js             affichage des catégories et cartes
 js/actions.js           édition (catégories, cartes)
 js/settings.js          panneau Paramètres
-js/background.js        fond image / vidéo
+js/background.js        fond image / vidéo, fond vivant ou aucun
+fonds/fond-vivant/      fond vivant (chalet animé : heure, météo)
 js/chrome-profiles.js   ouverture des profils Chrome (chromeprofile://)
 js/transfer.js, zip.js  export / import .zip
 sw.js                   service worker (fonctionnement hors connexion)
