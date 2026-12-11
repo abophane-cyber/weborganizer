@@ -36,11 +36,16 @@ html,body{margin:0;height:100%;background:#15120f;color:var(--ink);font:15px/1.4
 /* un seul faisceau, de la largeur de la fenêtre, flou et sans bords nets ; penché vers la tache au sol */
 #rays{left:580px;top:80px;width:730px;height:960px;opacity:0;pointer-events:none;mix-blend-mode:screen;transform-origin:50% 0;filter:blur(18px);
   background:
-    linear-gradient(90deg,transparent,rgba(255,238,205,.10) 20%,transparent 34%,rgba(255,238,205,.08) 52%,transparent 66%,rgba(255,238,205,.10) 82%,transparent),
-    linear-gradient(90deg,transparent,rgba(255,236,200,.10) 15%,rgba(255,236,200,.10) 85%,transparent);
-  -webkit-mask-image:linear-gradient(to bottom,transparent,#000 35%,rgba(0,0,0,.6) 70%,transparent);mask-image:linear-gradient(to bottom,transparent,#000 35%,rgba(0,0,0,.6) 70%,transparent)}
-#gSun{left:540px;top:840px;width:860px;height:250px;opacity:0;pointer-events:none;mix-blend-mode:screen;border-radius:50%;
-  background:radial-gradient(closest-side,rgba(255,228,175,.6),rgba(255,205,140,.22) 55%,transparent)}
+    linear-gradient(90deg,transparent,rgba(255,232,190,.16) 20%,transparent 34%,rgba(255,232,190,.13) 52%,transparent 66%,rgba(255,232,190,.16) 82%,transparent),
+    linear-gradient(90deg,transparent,rgba(255,228,185,.18) 15%,rgba(255,228,185,.18) 85%,transparent);
+  -webkit-mask-image:linear-gradient(to bottom,transparent,#000 30%,rgba(0,0,0,.7) 70%,transparent);mask-image:linear-gradient(to bottom,transparent,#000 30%,rgba(0,0,0,.7) 70%,transparent)}
+#gSun{left:500px;top:820px;width:940px;height:290px;opacity:0;pointer-events:none;mix-blend-mode:screen;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(255,222,160,.78),rgba(255,198,125,.3) 55%,transparent)}
+/* lueur dorée dans toute la pièce, plus forte près de la fenêtre */
+#gWarm{left:0;top:0;width:1920px;height:1080px;opacity:0;pointer-events:none;mix-blend-mode:screen;
+  background:radial-gradient(ellipse 60% 70% at 49% 38%,rgba(255,214,150,.2),rgba(255,200,130,.08) 50%,transparent 80%)}
+/* grains de poussière qui flottent dans le faisceau (même inclinaison que lui) */
+#dust{left:560px;top:80px;width:770px;height:900px;opacity:0;pointer-events:none;mix-blend-mode:screen;transform-origin:50% 0}
 #flame{left:711px;top:497px;width:10px;height:21px;border-radius:50% 50% 45% 45%/65% 65% 35% 35%;background:radial-gradient(ellipse at 50% 72%,#fffbe8 0,#ffd27a 32%,rgba(255,130,40,.6) 58%,transparent 72%);opacity:0;transform-origin:50% 100%}
 </style>
 <div id="stage" aria-hidden="true">
@@ -53,8 +58,10 @@ html,body{margin:0;height:100%;background:#15120f;color:var(--ink);font:15px/1.4
   <div class="glow" id="gCand"></div>
   <div class="glow" id="gCand2"></div>
   <div id="flame"></div>
+  <div id="gWarm"></div>
   <div id="rays"></div>
   <div id="gSun"></div>
+  <canvas id="dust" width="770" height="900"></canvas>
 </div>
 
 <style>
@@ -111,7 +118,22 @@ const Q=new URLSearchParams(location.search);
 const LAT=+(Q.get('lat')||50.633), LON=+(Q.get('lon')||3.067), VILLE=Q.get('ville')||'Lille';
 const $=id=>document.getElementById(id);
 const stage=$('stage'),ext=$('ext'),ectx=ext.getContext('2d'),cint=$('int'),ictx=cint.getContext('2d');
-const feu=$('feu'),gStove=$('gStove'),gLamp=$('gLamp'),gCand=$('gCand'),gCand2=$('gCand2'),flame=$('flame'),rays=$('rays'),gSun=$('gSun');
+const feu=$('feu'),gStove=$('gStove'),gLamp=$('gLamp'),gCand=$('gCand'),gCand2=$('gCand2'),flame=$('flame'),rays=$('rays'),gSun=$('gSun'),gWarm=$('gWarm'),dust=$('dust'),dctx=dust.getContext('2d');
+/* poussière : petits grains lents, plus visibles au milieu du faisceau */
+const DUST=[...Array(70)].map(()=>({x:Math.random()*770,y:Math.random()*900,r:.8+Math.random()*1.8,vx:(Math.random()-.5)*6,vy:-2+Math.random()*5,ph:Math.random()*6.3}));
+let dustOn=false;
+function drawDust(dt,t,a){
+  if(a<=.01){if(dustOn){dctx.clearRect(0,0,770,900);dustOn=false}return}
+  dustOn=true;dctx.clearRect(0,0,770,900);
+  for(const p of DUST){
+    p.x+=(p.vx+Math.sin(t*.3+p.ph)*4)*dt;p.y+=(p.vy+Math.cos(t*.25+p.ph)*3)*dt;
+    if(p.x<0)p.x+=770;if(p.x>770)p.x-=770;if(p.y<0)p.y+=900;if(p.y>900)p.y-=900;
+    const edge=Math.sin(Math.PI*p.x/770)*Math.sin(Math.PI*p.y/900);
+    const al=a*edge*(.35+.35*Math.sin(t*1.3+p.ph*3));
+    if(al<=.02)continue;
+    dctx.fillStyle=`rgba(255,240,215,${al.toFixed(3)})`;dctx.beginPath();dctx.arc(p.x,p.y,p.r,0,6.283);dctx.fill();
+  }
+}
 
 /* ---------- réglages mémorisés ---------- */
 let S={mode:'reel',min:720,meteo:'neige',open:false};
@@ -277,8 +299,8 @@ function frame(now){
   const sunA=W.sun*cl(s.el/8);
   if(sunA>.01){
     ectx.globalCompositeOperation='screen';
-    ectx.fillStyle=rgb([255,240,215],.28*sunA);ectx.fillRect(0,0,806,604);
-    pool(ectx,s.matin?620:180,70,380,[255,238,205],.6*sunA);
+    ectx.fillStyle=rgb([255,236,205],.36*sunA);ectx.fillRect(0,0,806,604);
+    pool(ectx,s.matin?620:180,70,420,[255,232,190],.75*sunA);
     ectx.globalCompositeOperation='source-over';
   }
   /* la nuit, les flocons captent la lumière chaude de la pièce */
@@ -301,6 +323,9 @@ function frame(now){
   rays.style.transform=`skewX(${s.matin?-10:10}deg)`;
   gSun.style.opacity=sunA*(.9+.1*Math.sin(t*.27+1));
   gSun.style.transform=`translateX(${s.matin?-140:140}px) skewX(${s.matin?24:-24}deg)`;
+  gWarm.style.opacity=sunA;
+  dust.style.opacity=1;dust.style.transform=rays.style.transform;
+  drawDust(dt,t,sunA);
   flame.style.opacity=cl(k*1.4);flame.style.transform=`scaleY(${.92+.08*Math.sin(t*11)+.05*Math.sin(t*17.3)}) skewX(${Math.sin(t*3.1)*4}deg)`;
   /* statut */
   const hh=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
