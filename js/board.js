@@ -4,7 +4,7 @@ import { store, columnLayout, viewOrder } from './store.js';
 import { iconEl, faviconFor } from './icons.js';
 import { glyph } from './icon-library.js';
 import { isMediaRef } from './media.js';
-import { openChromeProfile, profileUrl, PROFILE_DIR_RE } from './chrome-profiles.js';
+import { openChromeProfile, profileUrl, linkProfile, PROFILE_DIR_RE } from './chrome-profiles.js';
 import { openLocalApp, appUrl, APP_PATH_RE } from './local-apps.js';
 import * as actions from './actions.js';
 import * as selection from './selection.js';
@@ -54,7 +54,7 @@ function linkCard(ctx, card, i) {
   const email = url ? gmailInfo(url)?.email || '' : '';
   const name = card.title || email || url || 'Sans titre';
   // Lien à ouvrir dans un profil Chrome précis (chromeprofile://profil/adresse).
-  const inProfile = url && /^https:/.test(url) && PROFILE_DIR_RE.test(card.openIn || '') ? card.openIn : '';
+  const inProfile = linkProfile(card, url);
   return h('a', {
     class: `card tile link-card${url ? '' : ' link-blocked'}${color ? ' colored' : ''}`,
     dataset: { key: 'c:' + card.id, cat: ctx.cat.id, group: ctx.groupId || '' }, draggable: ctx.drag ? 'false' : null,
@@ -689,7 +689,7 @@ function dockItem(card, cat, groupId) {
   const src = isChrome ? card.photo : (card.icon || faviconFor(url));
   const email = url ? gmailInfo(url)?.email || '' : '';
   const name = card.title || email || url || 'Sans titre';
-  const inProfile = !isChrome && !isApp && url && /^https:/.test(url) && PROFILE_DIR_RE.test(card.openIn || '') ? card.openIn : '';
+  const inProfile = linkProfile(card, url);
   let sub = '';
   try { sub = isChrome ? `Profil Chrome · ${card.profileDir || '?'}` : isApp ? 'Application de l’ordinateur' : (email || (url ? new URL(url).hostname : '')); } catch { /* ignore */ }
   if (inProfile) sub += ` · profil ${inProfile}`;

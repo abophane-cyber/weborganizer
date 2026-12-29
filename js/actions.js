@@ -2,7 +2,7 @@
 import { h, uid, safeUrl, gmailInfo, EMAIL_RE } from './util.js';
 import { store, findCategory, findGroup, findHolder, findCard, columnLayout, viewOrder, PROFILE_COLORS, DEFAULT_PROFILE_COLOR } from './store.js';
 import { openModal, field, imageField } from './modal.js';
-import { PROFILE_DIR_RE } from './chrome-profiles.js';
+import { PROFILE_DIR_RE, NO_PROFILE } from './chrome-profiles.js';
 import { APP_PATH_RE, cleanAppPath, appName, allowOnThisComputer } from './local-apps.js';
 
 function move(list, index, dir) {
@@ -351,15 +351,17 @@ function cardForm(card, location, onSave) {
     }
   }
   const openIn = h('select', {},
-    h('option', { value: '' }, 'Non : dans l’onglet actuel'),
+    h('option', { value: '' }, 'Automatique (Gmail : profil du même nom)'),
+    h('option', { value: NO_PROFILE, selected: card.openIn === NO_PROFILE }, 'Non : dans l’onglet actuel'),
     profiles.map(p => h('option', { value: p.dir, selected: card.openIn === p.dir }, `${p.name} (${p.dir})`)),
-    card.openIn && !profiles.some(p => p.dir === card.openIn) && h('option', { value: card.openIn, selected: true }, card.openIn),
+    card.openIn && card.openIn !== NO_PROFILE && !profiles.some(p => p.dir === card.openIn) && h('option', { value: card.openIn, selected: true }, card.openIn),
   );
 
   const linkFields = h('div', { class: 'field-group' },
     field('Adresse (URL)', url, 'Pour une boîte Gmail, tapez simplement l’adresse e-mail (ex. prenom.nom@gmail.com).'),
     field('Ouvrir dans le profil Chrome', openIn,
-      'Pour Gmail : choisissez le profil où ce compte est connecté, la boîte s’y ouvrira directement. '
+      'Pour Gmail : le profil où ce compte est connecté. En automatique, c’est la carte « Profil Chrome » '
+      + 'qui porte le même nom que l’adresse (ex. randophane@gmail.com → Randophane), sinon l’onglet actuel. '
       + 'Nécessite le protocole chromeprofile:// installé (version avec adresse).'),
     icon.el);
   // Si c'est un lien Gmail déjà construit, on réaffiche l'adresse e-mail pour la modification.
