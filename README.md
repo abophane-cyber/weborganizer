@@ -28,7 +28,9 @@ local dans le navigateur.
 - **Exporter / Importer** : une archive `.zip` contient `config.json` et tous les médias.
 - **Mode édition** : les boutons modifier / supprimer / déplacer n'apparaissent que
   lorsque le panneau Paramètres est ouvert. On y ajoute catégories, **sous-catégories**
-  et cartes ; le champ « Emplacement » d'une carte permet de la déplacer ailleurs.
+  et cartes. Élément sélectionné : **Ranger dans…** le place dans une catégorie (une
+  catégorie devient alors une sous-catégorie), **Remonter…** le ramène un niveau plus haut,
+  jusqu'à la page d'accueil.
 - **Recherche** : la barre sous le titre filtre les cartes (nom, adresse, e-mail,
   dossier de profil, badge, catégorie), sans tenir compte des accents. Touche `/`
   pour y aller, Entrée pour ouvrir la première carte, Échap pour effacer.

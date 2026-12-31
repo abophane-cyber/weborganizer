@@ -194,7 +194,8 @@ function groupEl(cat, group, gi) {
     style: { ...(group.color ? { '--group-color': group.color } : {}), ...opacityVars('group', group.opacity) },
   },
     h('div', { class: 'group-head' },
-      h('span', { class: 'group-icon', 'aria-hidden': 'true' }, glyph('folder', 15)),
+      group.icon ? iconEl(group.icon, group.name, 'category-icon')
+        : h('span', { class: 'group-icon', 'aria-hidden': 'true' }, glyph('folder', 15)),
       openButton('h3', group.name, group.cards.length, () => openView(cat.id, group.id)),
       h('div', { class: 'edit-controls' },
         gi > 0 && editButton('up', 'Monter la sous-catégorie', () => actions.moveGroup(cat.id, group.id, -1)),
@@ -278,7 +279,8 @@ function groupTile(cat, group, i, keys) {
     style: { ...(group.color ? { '--card-bg': group.color } : {}), ...opacityVars('group', group.opacity) }, title: `Ouvrir « ${group.name} »`,
     onclick: e => { e.preventDefault(); openView(cat.id, group.id); },
   },
-    h('span', { class: 'avatar' }, glyph('folder', 24)),
+    // Icône gardée d'une catégorie rangée ici ; sinon un dossier.
+    group.icon ? avatarEl(group.icon, group.name) : h('span', { class: 'avatar' }, glyph('folder', 24)),
     h('span', { class: 'card-text' }, h('span', { class: 'card-name' }, group.name)),
     // Nombre de cartes : gros chiffre en volume, comme un numéro de maison fixé au mur.
     h('span', { class: 'group-count', 'aria-label': `${n} carte${n > 1 ? 's' : ''}` }, String(n)),
@@ -296,7 +298,8 @@ function viewEl(view) {
   const head = h('header', { class: 'view-head' },
     h('button', { type: 'button', class: 'view-back', title: 'Retour (touche Échap)', onclick: () => goBack(view) }, svgIcon('left', 22), 'Retour'),
     h('h2', { class: 'view-title' },
-      group ? h('span', { class: 'view-icon', 'aria-hidden': 'true' }, glyph('folder', 20)) : iconEl(cat.icon, cat.name, 'category-icon'),
+      group && !group.icon ? h('span', { class: 'view-icon', 'aria-hidden': 'true' }, glyph('folder', 20))
+        : iconEl((group || cat).icon, (group || cat).name, 'category-icon'),
       h('span', {}, group ? group.name : cat.name),
     ),
     h('div', { class: 'edit-controls view-controls' },

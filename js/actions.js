@@ -1,5 +1,5 @@
 // Actions d'édition : catégories, sous-catégories et cartes.
-import { h, uid, safeUrl, gmailInfo, EMAIL_RE } from './util.js';
+import { h, uid, toast, safeUrl, gmailInfo, EMAIL_RE } from './util.js';
 import { store, findCategory, findGroup, findHolder, findCard, columnLayout, viewOrder, PROFILE_COLORS, DEFAULT_PROFILE_COLOR } from './store.js';
 import { openModal, field, imageField } from './modal.js';
 import { PROFILE_DIR_RE, NO_PROFILE } from './chrome-profiles.js';
@@ -488,6 +488,107 @@ export function deleteCard(catId, groupId, cardId) {
     const holder = findHolder(catId, groupId);
     holder.cards = holder.cards.filter(x => x.id !== cardId);
     dropEmptyBare(c);
+  });
+}
+
+// ---- Ranger ailleurs / remonter d'un niveau ----
+// Niveaux : page d'accueil > catégorie > sous-catégorie > carte.
+// Une catégorie rangée dans une autre devient une sous-catégorie ; une sous-catégorie
+// sortie sur la page d'accueil devient une catégorie.
+
+const HOME = '__accueil__';
+
+// Catégorie -> sous-catégorie(s) de `toCat`. Il n'y a que deux niveaux : les
+// sous-catégories qu'elle contenait se retrouvent à côté d'elle (« Catégorie › Nom »).
+// Icône et place sur la page sont gardées, pour les retrouver si on la ressort.
+function categoryIntoCategory(c, catId, toCat) {
+  const cat = findCategory(catId), dest = findCategory(toCat);
+  if (!cat || !dest || cat === dest || cat.bare || dest.bare) return;
+  const moved = [];
+  if (cat.cards.length || !cat.groups.length) {
+    moved.push({
+      id: cat.id, name: cat.name, icon: cat.icon, cards: cat.cards,
+      ...(cat.color ? { color: cat.color } : {}),
+      ...(Number.isFinite(cat.opacity) ? { opacity: cat.opacity } : {}),
+      ...(cat.pos ? { pos: cat.pos } : {}),
+      ...(Number.isInteger(cat.column) ? { column: cat.column } : {}),
+    });
+  }
+  moved.push(...cat.groups.map(g => ({ ...g, name: `${cat.name} › ${g.name}` })));
+  dest.groups.push(...moved);
+  c.categories = c.categories.filter(x => x !== cat);
+}
+
+// Sous-catégorie -> catégorie de la page d'accueil, avec ses cartes.
+function groupToHome(c, catId, groupId) {
+  const from = findCategory(catId), g = findGroup(catId, groupId);
+  if (!g) return;
+  from.groups = from.groups.filter(x => x !== g);
+  const cat = { ...g, icon: g.icon || 'icon:folder', groups: [] };
+  // En disposition libre : à son ancienne place, sinon en haut au centre.
+  if (c.theme.layout === 'free') cat.pos ||= { x: 0.5, y: 0 };
+  c.categories.push(cat);
+}
+
+// sel : élément choisi { kind, catId, groupId, cardId } ; dest : HOME, "catId|" ou "catId|groupId".
+function moveTo(sel, dest) {
+  const { kind, catId, groupId = '', cardId } = sel;
+  const [toCat, toGroup = ''] = dest.split('|');
+  const item = kind === 'card' ? findCard(catId, groupId, cardId) : kind === 'group' ? findGroup(catId, groupId) : findCategory(catId);
+  if (!item) return;
+  const name = item.title || item.name;
+  const place = toCat === HOME ? 'sur la page d’accueil'
+    : `dans « ${findCategory(toCat).name}${toGroup ? ` › ${findGroup(toCat, toGroup).name}` : ''} »`;
+  store.update(c => {
+    if (kind === 'card') {
+      const from = findHolder(catId, groupId);
+      from.cards = from.cards.filter(x => x.id !== cardId);
+      putCard(c, item, toCat === HOME ? NEW_BARE : toCat, toGroup);
+      dropEmptyBare(c);
+    } else if (kind === 'group') {
+      if (toCat === HOME) { groupToHome(c, catId, groupId); return; }
+      const from = findCategory(catId);
+      from.groups = from.groups.filter(x => x !== item);
+      findCategory(toCat).groups.push(item);
+    } else categoryIntoCategory(c, catId, toCat);
+  });
+  toast(`« ${name} » est maintenant ${place}.`);
+}
+
+// Un niveau plus haut : { label, run }, ou null si l'élément est déjà sur la page d'accueil.
+export function levelUp(sel) {
+  const cat = findCategory(sel.catId);
+  if (!cat || sel.kind === 'category' || cat.bare) return null;
+  if (sel.kind === 'card' && sel.groupId) return { label: `Remonter dans « ${cat.name} »`, run: () => moveTo(sel, `${cat.id}|`) };
+  return { label: 'Remonter sur la page d’accueil', run: () => moveTo(sel, HOME) };
+}
+
+// Endroits où l'élément peut être rangé (sauf celui où il est déjà).
+export function destinations(sel) {
+  const here = `${sel.catId}|${sel.kind === 'card' ? sel.groupId || '' : ''}`;
+  const out = [];
+  if (sel.kind === 'group' || (sel.kind === 'card' && !findCategory(sel.catId)?.bare)) out.push({ value: HOME, label: 'Page d’accueil' });
+  for (const cat of store.get().categories) {
+    if (cat.bare) continue;
+    out.push({ value: `${cat.id}|`, label: cat.name });
+    if (sel.kind === 'card') out.push(...cat.groups.map(g => ({ value: `${cat.id}|${g.id}`, label: `   ${cat.name} › ${g.name}` })));
+  }
+  return out.filter(d => d.value !== here);
+}
+
+export function moveDialog(sel) {
+  const item = sel.kind === 'card' ? findCard(sel.catId, sel.groupId, sel.cardId)
+    : sel.kind === 'group' ? findGroup(sel.catId, sel.groupId) : findCategory(sel.catId);
+  const where = h('select', {}, destinations(sel).map(d => h('option', { value: d.value }, d.label)));
+  const help = sel.kind !== 'category' ? ''
+    : 'La catégorie devient une sous-catégorie, avec toutes ses cartes. '
+      + (item.groups.length ? 'Ses propres sous-catégories seront placées à côté d’elle (deux niveaux au maximum). ' : '')
+      + 'Pour la ressortir : « Remonter sur la page d’accueil ».';
+  openModal({
+    title: `Ranger « ${item.title || item.name} »`,
+    body: [field('Dans', where, help)],
+    submitLabel: 'Ranger',
+    onSubmit: () => moveTo(sel, where.value),
   });
 }
 

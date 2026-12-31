@@ -318,6 +318,14 @@ function contextBox() {
     };
     const theme = store.get().theme;
     const inView = !explicit;
+    // Changer de niveau : ranger dans une catégorie, ou remonter d'un cran.
+    const moveButtons = x => {
+      const higher = actions.levelUp(x);
+      return [
+        actions.destinations(x).length > 0 && btn('Ranger dans…', () => actions.moveDialog(x), '', 'folder'),
+        higher && btn(higher.label, higher.run, '', 'up'),
+      ];
+    };
     let parts;
     if (s.kind === 'category') {
       const n = cat.cards.length + cat.groups.reduce((k, g) => k + g.cards.length, 0);
@@ -329,6 +337,7 @@ function contextBox() {
           btn('Ajouter une carte', () => actions.addCard(cat.id), '', 'plus'),
           btn('Ajouter une sous-catégorie', () => actions.addGroup(cat.id), '', 'plus'),
           !inView && btn('Ouvrir la catégorie', () => openView(cat.id), '', 'right'),
+          ...moveButtons(s),
           btn('Supprimer la catégorie', () => actions.deleteCategory(cat.id), 'danger', 'trash')),
       ];
     } else if (s.kind === 'group') {
@@ -339,6 +348,7 @@ function contextBox() {
           btn('Renommer', () => actions.editGroup(cat.id, group.id), 'primary', 'edit'),
           btn('Ajouter une carte', () => actions.addCard(cat.id, group.id), '', 'plus'),
           !inView && btn('Ouvrir la sous-catégorie', () => openView(cat.id, group.id), '', 'right'),
+          ...moveButtons(s),
           btn(`Catégorie « ${cat.name} »`, toParent, 'link-btn', 'up'),
           btn('Supprimer la sous-catégorie', () => actions.deleteGroup(cat.id, group.id), 'danger', 'trash')),
       ];
@@ -350,6 +360,7 @@ function contextBox() {
           card.type === 'chrome' ? { colorRequired: true, nameKey: 'title' } : { defaultColor: '#3A4A6B', nameKey: 'title' }),
         h('div', { class: 'context-actions' },
           btn('Modifier la carte', () => actions.editCard(cat.id, s.groupId, card.id), 'primary', 'edit'),
+          ...moveButtons(s),
           group && btn(`Sous-catégorie « ${group.name} »`, () => selection.set({ kind: 'group', catId: cat.id, groupId: group.id }), 'link-btn', 'up'),
           !cat.bare && btn(`Catégorie « ${cat.name} »`, toParent, 'link-btn', 'up'),
           btn('Supprimer la carte', () => actions.deleteCard(cat.id, s.groupId, card.id), 'danger', 'trash')),
