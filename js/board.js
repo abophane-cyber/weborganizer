@@ -218,7 +218,7 @@ function bareEl(cat, pos) {
   },
     h('header', { class: 'category-head' },
       h('div', { class: 'edit-controls' },
-        h('span', { class: 'drag-handle', title: 'Glisser pour déplacer la carte', 'aria-hidden': 'true' }, svgIcon('grip', 16)),
+        h('span', { class: 'drag-handle', title: 'Glisser pour déplacer la carte, ou sur une catégorie pour la ranger dedans', 'aria-hidden': 'true' }, svgIcon('grip', 16)),
         !pos.free && pos.col > 0 && editButton('left', 'Colonne de gauche', () => actions.moveCategoryColumn(cat.id, -1)),
         !pos.free && pos.col < pos.nCols - 1 && editButton('right', 'Colonne de droite', () => actions.moveCategoryColumn(cat.id, 1)),
         !pos.free && pos.index > 0 && editButton('up', 'Monter', () => actions.moveCategoryInColumn(cat.id, -1)),
@@ -251,7 +251,7 @@ function categoryEl(cat, pos) {
       iconEl(cat.icon, cat.name, 'category-icon'),
       openButton('h2', cat.name, cardCount, () => openView(cat.id)),
       h('div', { class: 'edit-controls' },
-        h('span', { class: 'drag-handle', title: pos.free ? 'Glisser pour placer la catégorie où vous voulez' : 'Glisser pour déplacer la catégorie (dessus, dessous, autre colonne)', 'aria-hidden': 'true' }, svgIcon('grip', 16)),
+        h('span', { class: 'drag-handle', title: pos.free ? 'Glisser pour placer la catégorie où vous voulez, ou sur une autre catégorie pour la ranger dedans' : 'Glisser pour déplacer la catégorie (dessus, dessous, autre colonne), ou au milieu d’une autre pour la ranger dedans', 'aria-hidden': 'true' }, svgIcon('grip', 16)),
         !pos.free && pos.col > 0 && editButton('left', 'Colonne de gauche', () => actions.moveCategoryColumn(cat.id, -1)),
         !pos.free && pos.col < pos.nCols - 1 && editButton('right', 'Colonne de droite', () => actions.moveCategoryColumn(cat.id, 1)),
         !pos.free && pos.index > 0 && editButton('up', 'Monter la catégorie', () => actions.moveCategoryInColumn(cat.id, -1)),
@@ -351,6 +351,12 @@ function viewEl(view) {
 // elle suit la souris et les autres glissent pour lui faire de la place ; au lâcher,
 // onDrop reçoit le nouvel ordre (clés 'c:<id>' / 'g:<id>'). Les tuiles restent
 // toujours rangées dans la grille, donc toujours alignées.
+// Changer de niveau : une carte lâchée au milieu d'une sous-catégorie y entre ; une
+// tuile lâchée sur le bouton « Retour » remonte d'un niveau.
+const inside = (ev, r, mx = 0, my = 0) => ev.clientX >= r.left + r.width * mx && ev.clientX <= r.right - r.width * mx
+  && ev.clientY >= r.top + r.height * my && ev.clientY <= r.bottom - r.height * my;
+const EDGE_DELAY = 350; // ms au bord d'une sous-catégorie avant qu'elle ne s'écarte
+
 function enableTileDrag(grid, onDrop) {
   const tiles = () => [...grid.querySelectorAll(':scope > .card[data-key]')];
   grid.addEventListener('pointerdown', e => {
@@ -380,6 +386,22 @@ function enableTileDrag(grid, onDrop) {
       tile.style.setProperty('--drag-t', `translate(${ev.clientX - st.offX - r.left}px, ${ev.clientY - st.offY - r.top}px) scale(1.04)`);
     };
 
+    // Cible d'un changement de niveau (bouton « Retour » ou sous-catégorie), mise en évidence.
+    let into = null, edge = null, edgeTimer = 0;
+    const setInto = el => {
+      if (el === into) return;
+      into?.classList.remove('drop-into');
+      into = el;
+      into?.classList.add('drop-into');
+    };
+    const leaveEdge = () => { clearTimeout(edgeTimer); edge = null; };
+    const isGroup = t => t.dataset.key.startsWith('g:');
+    const takePlace = over => {
+      const list = tiles();
+      const after = list.indexOf(over) > list.indexOf(tile);
+      reorder(() => over.insertAdjacentElement(after ? 'afterend' : 'beforebegin', tile));
+    };
+
     const onMove = ev => {
       if (!st.moving) {
         if (Math.hypot(ev.clientX - st.x, ev.clientY - st.y) < 6) return;
@@ -390,30 +412,54 @@ function enableTileDrag(grid, onDrop) {
       }
       ev.preventDefault();
       // Tuile survolée : la tuile saisie prend sa place.
-      const over = tiles().find(t => {
-        if (t === tile) return false;
-        const r = t.getBoundingClientRect();
-        return ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
-      });
-      if (over) {
-        const list = tiles();
-        const after = list.indexOf(over) > list.indexOf(tile);
-        reorder(() => over.insertAdjacentElement(after ? 'afterend' : 'beforebegin', tile));
+      const over = tiles().find(t => t !== tile && inside(ev, t.getBoundingClientRect()));
+      const back = document.querySelector('.view-back');
+      if (back && inside(ev, back.getBoundingClientRect())) {
+        leaveEdge();
+        setInto(back);
+      } else if (over && isGroup(over) && !isGroup(tile)) {
+        // Carte sur une sous-catégorie : au milieu, elle y entre ; en restant au bord,
+        // elle prend sa place.
+        if (inside(ev, over.getBoundingClientRect(), 0.2, 0.15)) {
+          leaveEdge();
+          setInto(over);
+        } else {
+          setInto(null);
+          if (edge !== over) {
+            leaveEdge();
+            edge = over;
+            edgeTimer = setTimeout(() => { edge = null; takePlace(over); follow(st.last); }, EDGE_DELAY);
+          }
+        }
+      } else {
+        leaveEdge();
+        setInto(null);
+        if (over) takePlace(over);
       }
+      st.last = ev;
       follow(ev);
     };
-    const onUp = () => {
+    const onUp = ev => {
+      leaveEdge();
+      const target = ev.type === 'pointerup' ? into : null;
+      setInto(null);
       removeEventListener('pointermove', onMove);
       removeEventListener('pointerup', onUp);
       removeEventListener('pointercancel', onUp);
       if (!st.moving) return;
       // Le clic qui suit le lâcher ne doit pas ouvrir la sous-catégorie.
-      const swallow = ev => { ev.preventDefault(); ev.stopPropagation(); };
+      const swallow = e2 => { e2.preventDefault(); e2.stopPropagation(); };
       addEventListener('click', swallow, { capture: true, once: true });
       setTimeout(() => removeEventListener('click', swallow, { capture: true }), 0);
       setTimeout(() => document.body.classList.remove('group-dragging'), 0);
       tile.classList.remove('tile-dragging');
       tile.style.removeProperty('--drag-t');
+      if (target) {
+        const sel = selectionAt(tile);
+        if (target.dataset.key) actions.moveTo(sel, `${sel.catId}|${target.dataset.key.slice(2)}`);
+        else actions.levelUp(sel)?.run();
+        return;
+      }
       const keys = tiles().map(t => t.dataset.key);
       if (keys.join() !== initial) onDrop(keys);
     };
@@ -425,12 +471,17 @@ function enableTileDrag(grid, onDrop) {
 }
 
 // ---- Glisser-déposer des catégories (mode édition, par la poignée) ----
-// Sur une catégorie : moitié haute = au-dessus, moitié basse = en dessous.
+// Sur une catégorie : en haut = au-dessus, au milieu = dedans, en bas = en dessous.
 // Sur le vide d'une colonne : à la fin de cette colonne.
 let dragId = null;
 function clearDropMarks() {
-  document.querySelectorAll('.drop-before, .drop-after, .drop-end')
-    .forEach(el => el.classList.remove('drop-before', 'drop-after', 'drop-end'));
+  document.querySelectorAll('.drop-before, .drop-after, .drop-end, .category.drop-into')
+    .forEach(el => el.classList.remove('drop-before', 'drop-after', 'drop-end', 'drop-into'));
+}
+// Range l'élément `cat` de la page (catégorie ou carte seule) dans la catégorie `toCat`.
+function putInto(cat, toCat) {
+  actions.moveTo(cat.bare ? { kind: 'card', catId: cat.id, groupId: '', cardId: cat.cards[0].id }
+    : { kind: 'category', catId: cat.id }, `${toCat}|`);
 }
 function enableCategoryDrag(section, cat) {
   const handle = section.querySelector('.drag-handle');
@@ -458,17 +509,25 @@ function enableCategoryDrag(section, cat) {
     e.stopPropagation();
     e.dataTransfer.dropEffect = 'move';
     const r = section.getBoundingClientRect();
-    const after = e.clientY > r.top + r.height / 2;
+    const y = (e.clientY - r.top) / r.height;
     clearDropMarks();
-    section.classList.add(after ? 'drop-after' : 'drop-before');
+    section.classList.add(!cat.bare && y > 0.3 && y < 0.7 ? 'drop-into' : y > 0.5 ? 'drop-after' : 'drop-before');
   });
   section.addEventListener('drop', e => {
     if (!dragId || dragId === cat.id) return;
     e.preventDefault();
     e.stopPropagation();
     const after = section.classList.contains('drop-after');
+    const into = section.classList.contains('drop-into');
     const moved = dragId;
     clearDropMarks();
+    if (into) {
+      // La page est redessinée : dragend n'arrive plus à la catégorie déplacée.
+      dragId = null;
+      document.body.classList.remove('cat-dragging');
+      putInto(store.get().categories.find(c => c.id === moved), cat.id);
+      return;
+    }
     actions.placeCategory(moved, Number(section.closest('.board-col').dataset.col), cat.id, after);
   });
 }
@@ -590,6 +649,14 @@ function showGuides(canvas, gx, gy) {
 function enableFreeDrag(section, cat, canvas) {
   const handle = section.querySelector('.drag-handle');
   let st = null;
+  // Souris au-dessus d'une autre catégorie : au lâcher, l'élément y est rangé.
+  let into = null;
+  const setInto = el => {
+    if (el === into) return;
+    into?.classList.remove('drop-into');
+    into = el;
+    into?.classList.add('drop-into');
+  };
   handle.addEventListener('pointerdown', e => {
     if (!document.body.classList.contains('editing') || e.button !== 0) return;
     e.preventDefault();
@@ -610,17 +677,22 @@ function enableFreeDrag(section, cat, canvas) {
     const { left, top } = snap;
     section.style.left = `${left}px`;
     section.style.top = `${top}px`;
-    showGuides(canvas, snap.gx, snap.gy);
+    setInto([...canvas.querySelectorAll(':scope > .category:not(.bare)')]
+      .find(o => o !== section && !o.hidden && inside(e, o.getBoundingClientRect())) || null);
+    showGuides(canvas, into ? null : snap.gx, into ? null : snap.gy);
     st.cur = { x: maxL ? left / maxL : 0, y: top };
     fitCanvas(canvas);
   });
-  const end = () => {
+  const end = e => {
     if (!st) return;
     const cur = st.cur;
+    const target = e.type === 'pointerup' ? into : null;
+    setInto(null);
     st = null;
     section.classList.remove('moving');
     showGuides(canvas, null, null);
-    if (cur) actions.setCategoryPosition(cat.id, cur);
+    if (target) putInto(cat, target.dataset.id);
+    else if (cur) actions.setCategoryPosition(cat.id, cur);
   };
   handle.addEventListener('pointerup', end);
   handle.addEventListener('pointercancel', end);

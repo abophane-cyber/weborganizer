@@ -30,7 +30,8 @@ local dans le navigateur.
   lorsque le panneau Paramètres est ouvert. On y ajoute catégories, **sous-catégories**
   et cartes. Élément sélectionné : **Ranger dans…** le place dans une catégorie (une
   catégorie devient alors une sous-catégorie), **Remonter…** le ramène un niveau plus haut,
-  jusqu'à la page d'accueil.
+  jusqu'à la page d'accueil. À la souris : lâcher l'élément sur une catégorie le range
+  dedans, le lâcher sur le bouton « Retour » le remonte.
 - **Recherche** : la barre sous le titre filtre les cartes (nom, adresse, e-mail,
   dossier de profil, badge, catégorie), sans tenir compte des accents. Touche `/`
   pour y aller, Entrée pour ouvrir la première carte, Échap pour effacer.

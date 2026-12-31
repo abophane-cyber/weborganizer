@@ -531,7 +531,7 @@ function groupToHome(c, catId, groupId) {
 }
 
 // sel : élément choisi { kind, catId, groupId, cardId } ; dest : HOME, "catId|" ou "catId|groupId".
-function moveTo(sel, dest) {
+export function moveTo(sel, dest) {
   const { kind, catId, groupId = '', cardId } = sel;
   const [toCat, toGroup = ''] = dest.split('|');
   const item = kind === 'card' ? findCard(catId, groupId, cardId) : kind === 'group' ? findGroup(catId, groupId) : findCategory(catId);

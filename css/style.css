@@ -1306,3 +1306,13 @@ body.palette-nature .card.colored:not(.group-tile) {
 #settings.in-view .add-row { display: none; }
 #settings:not(.in-view) .home-hint { display: none; }
 .home-hint { margin: 12px 0 0; }
+
+/* ---- Glisser-déposer : l'élément sera rangé ici (ou remonté, sur « Retour ») ---- */
+body.editing .board .category.drop-into,
+body.editing .cat-view .cards > .card.group-tile.drop-into,
+body.editing .view-back.drop-into {
+  outline: 4px solid var(--accent); outline-offset: 4px; filter: brightness(1.3);
+}
+/* L'élément tenu laisse voir la catégorie qui va le recevoir. */
+.board-canvas:has(> .category.drop-into) > .category.moving,
+.cat-view:has(.drop-into) .card.tile-dragging { opacity: .6; }
